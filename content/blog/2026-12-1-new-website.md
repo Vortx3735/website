@@ -1,9 +1,9 @@
 ---
 title: "Welcome to our New Website!"
-date: 2026-11-20
+date: 2026-12-1
 author: "VorTX 3735"
 summary: "Introducing our new and improved website!"
-cover: "assets/2026-11-20-new-website-thumb.png"
+cover: "assets/2026-12-1-new-website-thumb.png"
 cover_caption: "A screenshot of our new website"
 draft: false
 ---
