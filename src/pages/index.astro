@@ -19,8 +19,11 @@ const currentImg = photo('robots', current.data.photos[0]);
 // Awards ticker: judged awards and results since 2019, newest first.
 const ticker = all.filter((r) => Number(r.data.year.slice(0, 4)) >= Number(t.ticker_from_year)).flatMap((r) =>
   r.data.awards.map(parseAward).map((a) => `${r.data.year.slice(0, 4)} ${a.name}${a.detail ? ` (${a.detail})` : ''}`));
-const allShots = galleryPhotos();
-const shots = Array.from({ length: 6 }, (_, i) => allShots[i] ?? null);
+// The photo strip: each entry in site-text/home (strip_photos) is "section number", like "in-the-shop 3", the 3rd photo of that gallery section.
+const shots = (t.strip_photos as string[]).map((pick) => {
+  const [section, n] = String(pick).trim().split(/\s+/);
+  return galleryPhotos(section)[Number(n) - 1] ?? null;
+});
 // Hero background picture.
 const poster = '/images/arena-hero.jpg';
 const sponsorList = (await sponsors()).map((s) => ({ ...s.data, img: photo('sponsors', s.data.logo) }));
