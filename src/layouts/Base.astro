@@ -1,42 +1,36 @@
 ---
+import '@fontsource/montserrat/300.css';
 import '@fontsource/montserrat/400.css';
 import '@fontsource/montserrat/500.css';
 import '@fontsource/montserrat/600.css';
 import '@fontsource/montserrat/700.css';
+import '@fontsource/montserrat/800.css';
 import '@fontsource/libre-franklin/800.css';
+import '@fontsource/libre-franklin/900.css';
 import '../styles/global.css';
-import { settings, posts } from '../lib/content';
+import Icon from '../components/Icon.astro';
+import { settings, text } from '../lib/content';
 const site = await settings();
-const hasBlog = (await posts()).length > 0;
+const t = await text('site');
 
-interface Props { title?: string; description?: string; overlayHeader?: boolean }
-const { title, description = 'FRC Team 3735 VorTX, the Klein ISD robotics team in Spring, Texas.', overlayHeader = false } = Astro.props;
-const fullTitle = title ? `${title} · VorTX 3735` : 'VorTX 3735 · FRC robotics, Klein ISD';
-type Item = { href: string; label: string; children?: { href: string; label: string }[] };
-const nav: Item[] = [
-  { href: '/about/', label: 'About', children: [
-    { href: '/about/', label: 'About VorTX' },
-    { href: '/our-mission/', label: 'Our mission' },
-    { href: '/our-history/', label: 'Our history' },
-    { href: '/leadership/', label: 'Leadership' },
-    { href: '/coaches-mentors/', label: 'Coaches & mentors' },
-    { href: '/faq/', label: 'FAQ' },
-  ] },
-  { href: '/robots/', label: 'Robots' },
-  { href: '/awards/', label: 'Awards' },
-  { href: '/join-us/', label: 'Join us' },
-  { href: '/sponsors/', label: 'Sponsors' },
-  ...(hasBlog ? [{ href: '/blog/', label: 'Blog' }] : []),
-  { href: '/resources/', label: 'Resources', children: [
-    { href: '/resources/', label: 'All resources' },
-    { href: '/docs/', label: 'Programming docs' },
-    { href: site.brand_guide_link, label: 'Brand guide' },
-    { href: 'https://github.com/Vortx3735', label: 'Code on GitHub' },
-  ] },
-  { href: '/calendar/', label: 'Calendar' },
-];
+interface Props { title?: string; description?: string }
+const { title, description = t.description } = Astro.props;
+const fullTitle = title ? `${title} · ${t.title_suffix}` : t.home_title;
+type Item = { href: string; label: string };
+// One flat row of tabs, same order as the design. About's subpages (mission, history, leadership, coaches and mentors) are linked from the About page, and the programming docs from Resources.
+const nav: Item[] = t.tabs as Item[];
+const socials = [
+  { label: 'Instagram', icon: 'instagram', href: site.instagram_link },
+  { label: 'YouTube', icon: 'youtube', href: site.youtube_link },
+  { label: 'Facebook', icon: 'facebook', href: site.facebook_link },
+  { label: 'X', icon: 'x', href: site.x_link },
+].filter((l) => l.href);
 const path = Astro.url.pathname;
-const isCurrent = (n: Item) => [n.href, ...(n.children ?? []).map((c) => c.href)].some((h) => h.startsWith('/') && path.startsWith(h));
+const aboutPages = ['/about/', '/our-mission/', '/our-history/', '/leadership/', '/coaches-mentors/'];
+const isCurrent = (n: Item) => n.href === '/' ? path === '/'
+  : n.href === '/about/' ? aboutPages.some((h) => path.startsWith(h))
+  : n.href === '/resources/' ? path.startsWith('/resources/') || path.startsWith('/docs/')
+  : path.startsWith(n.href);
 ---
 <!doctype html>
 <html lang="en">
@@ -47,96 +41,95 @@ const isCurrent = (n: Item) => [n.href, ...(n.children ?? []).map((c) => c.href)
   <meta name="description" content={description}>
   <meta property="og:title" content={fullTitle}>
   <meta property="og:description" content={description}>
-  <meta property="og:image" content={new URL('/media/build-season-timelapse.jpg', Astro.site)}>
+  <meta property="og:image" content={new URL('/images/arena-hero.jpg', Astro.site)}>
   <meta name="theme-color" content="#012131">
   <link rel="icon" href="/favicon.png">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class:list={['site-header', { overlay: overlayHeader }]}>
+  <header class="site-header">
     <div class="wrap bar">
       <a href="/" class="logo" aria-label="VorTX 3735 home"><img src="/images/logotype-white.png" alt="VorTX 3735" width="150" height="40"></a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       <nav id="main-nav" aria-label="Main">
-        {nav.map((n, i) => n.children ? (
-          <div class="dd">
-            <a href={n.href} class="top" aria-current={isCurrent(n) ? 'page' : undefined}>{n.label}</a>
-            <button class="dd-btn" type="button" aria-expanded="false" aria-controls={`sub-${i}`} aria-label={`${n.label} menu`}><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
-            <ul class="sub" id={`sub-${i}`}>
-              {n.children.map((c) => <li><a href={c.href} aria-current={c.href.startsWith('/') && path === c.href ? 'page' : undefined}>{c.label}</a></li>)}
-            </ul>
-          </div>
-        ) : <a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a>)}
+        {nav.map((n) => <a href={n.href} aria-current={isCurrent(n) ? 'page' : undefined}>{n.label}</a>)}
+        <a class="mob" href="/support-us/">{t.support_label}</a><a class="mob" href="/join-us/">{t.join_label}</a>
       </nav>
+      <div class="ctas"><a class="btn btn-line" href="/support-us/">{t.support_label}</a><a class="btn btn-go" href="/join-us/">{t.join_label}</a></div>
     </div>
   </header>
   <main id="main"><slot /></main>
   <footer class="site-footer">
-    <div class="wrap cols">
-      <div><b>Visit</b><span>{site.address_line_1}</span><span>{site.address_line_2}</span><span>{site.address_line_3}</span></div>
-      <div><b>Team</b><a href="/our-mission/">Mission</a><a href="/our-history/">History</a><a href="/leadership/">Leadership</a><a href="/coaches-mentors/">Coaches &amp; mentors</a></div>
-      <div><b>Help</b><a href="/faq/">FAQ</a><a href="/contact-us/">Contact us</a><a href="/support-us/">Support us</a></div>
-      <div><b>Resources</b><a href="/resources/">All resources</a><a href="/docs/">Programming docs</a><a href={site.brand_guide_link}>Branding</a></div>
+    <div class="wrap row">
+      <a href="/" class="logo" aria-label="VorTX 3735 home"><img src="/images/logotype-white.png" alt="VorTX 3735" width="180" height="48"></a>
+      <ul class="links" aria-label="Social links and contact">
+        {socials.map((l) => <li><a class="ico" href={l.href} rel="noopener" aria-label={l.label} title={l.label}><Icon name={l.icon} /></a></li>)}
+        <li><a class="ico" href={`mailto:${site.email}`} aria-label={`${t.email_label} ${site.email}`} title={t.email_label}><Icon name="mail" /></a></li>
+        <li><a class="sup" href="/support-us/">{t.support_label}</a></li>
+      </ul>
     </div>
-    <div class="wrap legal">© 2011–{new Date().getFullYear()} FRC VorTX 3735. All rights reserved.</div>
+    <div class="wrap legal">© {t.start_year} - {new Date().getFullYear()} {t.copyright}</div>
   </footer>
   <script>
     const b = document.querySelector('.menu-btn'), n = document.getElementById('main-nav');
     b?.addEventListener('click', () => { const o = n.classList.toggle('open'); b.setAttribute('aria-expanded', String(o)); });
-    const dds = [...document.querySelectorAll('.dd')];
-    const closeAll = (except) => dds.forEach((d) => { if (d !== except) { d.classList.remove('show'); d.querySelector('.dd-btn')?.setAttribute('aria-expanded', 'false'); } });
-    dds.forEach((d) => {
-      const btn = d.querySelector('.dd-btn');
-      btn?.addEventListener('click', () => { const o = d.classList.toggle('show'); btn.setAttribute('aria-expanded', String(o)); closeAll(d); });
-      d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAll(); btn?.focus(); } });
-      d.addEventListener('focusout', (e) => { if (!d.contains(e.relatedTarget)) { d.classList.remove('show'); btn?.setAttribute('aria-expanded', 'false'); } });
-    });
-    document.addEventListener('click', (e) => { if (!e.target.closest('.dd')) closeAll(); });
+    // Save the site's photos in the browser (public/sw.js). Skipped while developing.
+    if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+      const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+      addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register(`${base}/sw.js`);
+          // After the page has settled, save every image on the site. Skipped when the visitor has asked to save data or is on a very slow connection.
+          const c = (navigator as any).connection;
+          if (c?.saveData || /(^|-)2g$/.test(c?.effectiveType ?? '')) return;
+          const reg = await navigator.serviceWorker.ready;
+          const { urls } = await (await fetch(`${base}/precache.json`)).json();
+          const send = () => reg.active?.postMessage({ type: 'precache', urls });
+          'requestIdleCallback' in window ? requestIdleCallback(send, { timeout: 5000 }) : setTimeout(send, 3000);
+        } catch { /* the site works the same without it */ }
+      });
+    }
   </script>
 </body>
 </html>
 <style>
-  .site-header{background:var(--deep);position:relative;z-index:10}
-  .site-header.overlay{position:absolute;inset:0 0 auto;background:transparent}
-  .bar{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0}
-  .logo img{height:40px;width:auto}
-  .menu-btn{display:none;background:none;border:0;color:inherit;cursor:pointer;width:44px;height:44px;place-items:center;border-radius:4px}
+  .site-header{background:var(--navy);position:sticky;top:0;z-index:50;box-shadow:0 4px 0 var(--green);view-transition-name:site-header}
+  .site-header .wrap{width:min(1400px,100% - 32px)}
+  .bar{display:flex;align-items:center;gap:20px;padding:14px 0}
+  .logo{flex:none}
+  .logo img{height:40px;width:auto;max-width:none}
+  .menu-btn{display:none;background:none;border:0;color:inherit;cursor:pointer;width:44px;height:44px;place-items:center;margin-left:auto}
   .menu-btn svg{width:24px;height:24px}
-  nav{display:flex;gap:28px}
-  nav a{white-space:nowrap;font:600 16px/1 var(--body);letter-spacing:.01em;text-decoration:none;padding:12px 0;opacity:.9;transition:color .2s}
-  nav a:hover,nav a[aria-current]{color:var(--green);opacity:1}
-  nav{align-items:center}
-  .dd{position:relative;display:flex;align-items:center;gap:2px}
-  .dd-btn{background:none;border:0;color:inherit;cursor:pointer;width:24px;height:36px;display:grid;place-items:center;opacity:.9;border-radius:4px}
-  .dd-btn svg{width:12px;height:12px;transition:transform .2s}
-  .dd-btn:hover{color:var(--green)}
-  .dd.show .dd-btn svg{transform:rotate(180deg)}
-  .sub{list-style:none;position:absolute;top:100%;left:-18px;min-width:230px;background:var(--deep);border:1px solid rgba(155,206,225,.18);border-radius:4px;padding:8px 0;box-shadow:0 18px 40px rgba(0,0,0,.35);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s,transform .15s,visibility .15s;z-index:20}
-  .sub a{display:block;padding:12px 18px}
-  .sub a:hover{background:var(--navy)}
-  .dd:hover .sub,.dd.show .sub{opacity:1;visibility:visible;transform:none}
-  @media (prefers-reduced-motion:reduce){.sub,.dd-btn svg{transition:none}}
-  @media (max-width:1180px){nav{gap:20px}}
-  @media (max-width:980px){
+  nav{display:flex;align-items:center;gap:6px;margin-inline:auto 0}
+  nav>a{position:relative;white-space:nowrap;font:900 14px/1 var(--head);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;padding:20px 10px;transition:color .2s,transform .2s}
+  nav>a:hover{color:var(--green);transform:translateY(-3px)}
+  nav>a[aria-current]{color:var(--green)}
+  /* The green bar under the current tab. With view transitions it slides from tab to tab as you move between pages. */
+  nav>a[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:6px;background:var(--green);view-transition-name:tab-bar}
+  .ctas{display:flex;gap:10px}
+  .ctas .btn{padding:13px 20px;font-size:13px}
+  .mob{display:none}
+  @media (prefers-reduced-motion:reduce){nav>a{transition:none}nav>a:hover{transform:none}}
+  @media (max-width:1320px){.ctas .btn-line{display:none}}
+  @media (max-width:1180px){
+    .mob{display:block}
     .menu-btn{display:grid}
-    .menu-btn[aria-expanded="true"]{background:var(--navy)}
-    nav{display:none;position:absolute;left:0;right:0;top:100%;flex-direction:column;gap:0;background:var(--deep);padding:8px var(--gutter) 20px;border-top:1px solid rgba(155,206,225,.18)}
+    .menu-btn[aria-expanded="true"]{background:var(--deep)}
+    .ctas{display:none}
+    nav{display:none;position:absolute;left:0;right:0;top:100%;flex-direction:column;align-items:stretch;gap:0;background:var(--navy);padding:8px var(--gutter) 20px;box-shadow:0 4px 0 var(--green)}
     nav.open{display:flex}
-    nav a{padding:16px 0;border-bottom:1px solid rgba(155,206,225,.12)}
-    nav{align-items:stretch}
-    .dd{display:block}
-    .dd .top{display:block}
-    .dd-btn{display:none}
-    .sub{position:static;opacity:1;visibility:visible;transform:none;border:0;box-shadow:none;padding:0;min-width:0;background:none}
-    .sub a{padding:14px 0 14px 20px;font-size:15px;opacity:.8}
-    .sub li:first-child{display:none}
+    nav>a{padding:16px 0}
+    nav>a:hover{transform:none}
+    nav>a[aria-current]::after{display:none}
   }
-  .site-footer{border-top:1px solid rgba(155,206,225,.18);padding:48px 0 32px;font-size:17px;color:var(--lgrey)}
-  .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
-  .cols div{display:flex;flex-direction:column;gap:6px}
-  .cols b{color:var(--white);letter-spacing:.1em;text-transform:uppercase;font-size:14px;margin-bottom:4px}
-  .cols a{text-decoration:none}
-  .cols a:hover{color:var(--green)}
-  .legal{margin-top:36px;font-size:14px}
-  @media (max-width:860px){.cols{grid-template-columns:1fr 1fr}}
+  .site-footer{background:var(--navy);padding:44px 0 32px;font-size:15px;position:relative;z-index:2}
+  .site-footer .row{display:flex;flex-wrap:wrap;gap:20px 36px;justify-content:space-between;align-items:center}
+  .site-footer .logo img{height:48px}
+  .links{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+  .links a{text-decoration:underline}
+  .links a:hover{color:var(--green)}
+  .links a.ico{display:inline-flex;text-decoration:none;padding:6px}
+  .links a.ico :global(svg){width:26px;height:26px}
+  .links .sup{color:var(--green);text-decoration:none}
+  .legal{margin-top:28px;font-size:13px}
 </style>

@@ -32,7 +32,8 @@ Two ways to edit:
 | Robots and each season's awards | `content/robots/*.md` (one per season) |
 | Sponsors and their logos | `content/sponsors/*.md` (one per sponsor) |
 | Blog posts (`draft: true` hides a post) | `content/blog/*.md` |
-| Address, join form, sponsor packet, calendar, contact form | `content/settings.md` |
+| Address, join form, sponsor packet, calendar, contact form, footer links | `content/settings.md` |
+| Homepage countdown (up to 5 events, current-event time) | `content/site-text/countdown.md` |
 | Programming notes at `/docs/` | `content/docs/` |
 
 Put images in the `assets/` folder next to the file that uses them. Obsidian does this for you.
@@ -51,8 +52,6 @@ From the 2026 brand guide. Colors and fonts are set once in `src/styles/global.c
 ## Still to do before launch
 
 - [ ] Run `npm run fetch-media` and commit the photos (check media releases first)
-- [ ] Pick a contact form service (e.g. Formspree) and set `contact_form_link` in `content/settings.md`
-- [ ] Paste the Google Calendar embed URL into `calendar_embed_link` in `content/settings.md`
 - [ ] Choose hosting. GitHub Pages on a free org needs this repo public; then set the repo variable `PAGES_ENABLED` to `true`
 - [ ] Archive the old VorTXObsidian repo and point its old URL at `/docs/`
 - [ ] Point vortx3735.org at the new host (mentor sign-off required)

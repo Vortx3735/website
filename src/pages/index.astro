@@ -2,70 +2,91 @@
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { page, robots, sponsors, photo } from '../lib/content';
-import { existsSync } from 'node:fs';
+import Rings from '../components/Rings.astro';
+import Lightbox from '../components/Lightbox.astro';
+import { page, robots, sponsors, photo, galleryPhotos, fullSrc, settings, parseAward, text, countdown } from '../lib/content';
+import { view } from '../lib/countdown';
 
-// Awards are written "Name (Event)"; the homepage shows just the name.
-const short = (a?: string) => a?.replace(/\s*\([^)]*\)\s*$/, '');
 const home = (await page('home')).data as Record<string, string>;
+const site = await settings();
+const t = await text('home');
+const cd = await countdown();
+// First paint: what the countdown shows at build time. The script below keeps it live.
+const first = view(cd.events, Date.now(), cd.text);
+const g = await text('gallery');
 const all = await robots();
-const current = all[0].data;
-const rail = all.map((r) => ({
-  ...r.data,
-  img: photo('robots', r.data.photos[0]),
-  award: short(r.data.awards.find((a) => !a.startsWith("Dean's List"))),
-  long: r.data.year.length > 4,
-}));
-// The time-lapse video and its still frame live in public/media/.
-const video = existsSync('public/media/build-season-timelapse.mp4') ? '/media/build-season-timelapse.mp4' : null;
-const poster = '/media/build-season-timelapse.jpg';
-const sponsorList = (await sponsors()).map((s) => s.data);
+const current = all[0];
+const currentImg = photo('robots', current.data.photos[0]);
+// Awards ticker: judged awards and results since 2019, newest first.
+const ticker = all.filter((r) => Number(r.data.year.slice(0, 4)) >= Number(t.ticker_from_year)).flatMap((r) =>
+  r.data.awards.map(parseAward).map((a) => `${r.data.year.slice(0, 4)} ${a.name}${a.detail ? ` (${a.detail})` : ''}`));
+// The photo strip: each entry in site-text/home (strip_photos) is "section number", like "in-the-shop 3", the 3rd photo of that gallery section.
+const shots = (t.strip_photos as string[]).map((pick) => {
+  const [section, n] = String(pick).trim().split(/\s+/);
+  return galleryPhotos(section)[Number(n) - 1] ?? null;
+});
+const shotsFull = await Promise.all(shots.map((i) => (i ? fullSrc(i) : null)));
+// Hero background picture.
+const poster = '/images/arena-hero.jpg';
+const sponsorList = (await sponsors()).map((s) => ({ ...s.data, img: photo('sponsors', s.data.logo) }));
+const primary = sponsorList.filter((s) => s.tier === 'primary');
+const supporting = sponsorList.filter((s) => s.tier !== 'primary');
+const [schoolsA, ...schoolsB] = (home.schools_heading ?? '').split(',');
 ---
-<Base overlayHeader>
+<Base>
   <section class="hero">
     <div class="photo hero-media">
       <img src={poster} alt="" fetchpriority="high">
-      {video && <video autoplay muted loop playsinline preload="metadata" poster={poster} src={video}></video>}
-      {video && <button class="vidctl" type="button" aria-label="Pause the time-lapse" aria-pressed="false">
-        <svg class="i-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>
-        <svg class="i-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3l8 5-8 5z"/></svg>
-      </button>}
     </div>
+    <div class="storm" aria-hidden="true"><div class="glow"></div><Rings /></div>
     <div class="wrap hero-in">
-      <h1 class="display">{home.headline} <em>{home.headline_highlight}</em></h1>
-      <div class="plate">
-        <dl>
-          <dt>{current.year} robot</dt><dd>{current.name} · {current.game}</dd>
-          {home.robot_named_for && <><dt>Named for</dt><dd>{home.robot_named_for}</dd></>}
-          {current.awards.length > 0 && <><dt>Honors</dt><dd>{current.awards.map(short).join(' · ')}</dd></>}
-        </dl>
-        <div class="acts">
-          <a class="btn btn-go" href="/join-us/">Join the team <Icon name="arrow" /></a>
-          <a class="btn btn-line" href="/support-us/">Sponsor us</a>
-        </div>
+      <img class="tri" src="/images/triangle-white.png" alt="" width="102" height="88">
+      <p class="eyebrow">{t.hero_eyebrow}</p>
+      <h1 class="outline reveal">{home.headline} <em>{home.headline_highlight}</em></h1>
+      <div class="acts"><a class="btn btn-go" href="/join-us/">{t.hero_button} <Icon name="arrow" /></a></div>
+    </div>
+  </section>
+
+  <div class="band" aria-label="Awards">
+    <div class="tilt"><div class="run">
+      <span>{ticker.map((t) => <>{t} // </>)}</span>
+      <span aria-hidden="true">{ticker.map((t) => <>{t} // </>)}</span>
+    </div></div>
+  </div>
+
+  <section class="count" data-events={JSON.stringify(cd.events)} data-text={JSON.stringify(cd.text)} aria-label="Countdown" hidden={first.mode === 'none'}>
+    <div class="wrap in">
+      <div class="lbl"><p class="eyebrow" data-eyebrow>{first.eyebrow}</p><div class="h big" data-heading>{first.heading}</div><p class="when" data-when>{first.when}</p></div>
+      <div class="tiles" hidden={first.mode === 'now'}>
+        {['days', 'hours', 'minutes', 'seconds'].map((u) => <div class="tile"><div class="num" data-unit={u}>00</div><div class="u">{u}</div></div>)}
+      </div>
+      <div class="tiles" data-now hidden={first.mode !== 'now'}><div class="tile now">{cd.text.now_text}</div></div>
+    </div>
+  </section>
+
+  <section class="robot light">
+    <div class="wrap">
+      <div class="pic"><div class="photo">{currentImg && <Image src={currentImg} alt={`${current.data.name}, our ${current.data.year} robot`} width={1000} />}</div></div>
+      <div class="card">
+        {current.data.dedication && <p class="eyebrow">{current.data.dedication}</p>}
+        <h2 class="h">{current.data.name}</h2>
+        <p class="game">{current.data.year} · {current.data.game}</p>
+        <a class="more" href="/robots/">{home.robot_link_label} <Icon name="arrow" /></a>
       </div>
     </div>
   </section>
 
-  <section class="seasons">
+  <section class="schools light">
     <div class="wrap">
-      <div class="seasons-head">
-        <h2 class="h">{home.seasons_heading}</h2>
-        <p>{home.seasons_text} <a href="/robots/">See all robots</a></p>
-      </div>
-      <div class="rail" tabindex="0" aria-label="Robots by season, scroll sideways">
-        {rail.map((r, i) => (
-          <article class:list={['yr', { now: i === 0 }]}>
-            <div class="photo">{r.img && <Image src={r.img} alt={`${r.name}, our ${r.year} robot`} width={480} />}</div>
-            <div class="t">
-              <b class:list={{ long: r.long }}>{r.year}</b>
-              <h3>{r.name}</h3>
-              <small>{r.game}</small>
-              {r.award && <div class="aw"><Icon name="trophy" />{r.award}</div>}
-            </div>
-          </article>
-        ))}
-      </div>
+      <h2 class="h">{schoolsA}{schoolsB.length > 0 && <>,<br><span>{schoolsB.join(',').trim()}</span></>}</h2>
+      <p>{home.schools_text}</p>
+    </div>
+  </section>
+
+  <section class="strip light">
+    <div class="wrap">
+      <div class="strip-head"><h2 class="h">{home.gallery_heading}</h2><a class="more" href="/gallery/">{t.gallery_link_label} <Icon name="arrow" /></a></div>
+      <ul data-lb-group>{shots.map((img, i) => img ? <li class="photo" data-full={shotsFull[i]}><Image src={img} alt="" width={420} /></li> : <li class="ph">{g.placeholder_label}</li>)}</ul>
     </div>
   </section>
 
@@ -73,84 +94,134 @@ const sponsorList = (await sponsors()).map((s) => s.data);
     <div class="ask join">
       <h2 class="h">{home.join_heading}</h2>
       <p>{home.join_text}</p>
-      <a class="btn btn-dark" href="/join-us/">Join the team</a>
+      <a class="btn btn-go" href="/join-us/">{t.join_button}</a>
     </div>
     <div class="ask back">
       <h2 class="h">{home.sponsor_heading}</h2>
       <p>{home.sponsor_text}</p>
-      <ul class="sp">{sponsorList.map((s) => <li>{s.website ? <a href={s.website} rel="noopener">{s.name}</a> : s.name}</li>)}</ul>
-      <a class="btn btn-go" href="/support-us/">Sponsor us</a>
+      <a class="btn btn-go" href="/support-us/">{t.sponsor_button}</a>
     </div>
   </section>
+  <section class="section light spons"><div class="wrap">
+    <p class="spons-h">{t.sponsors_headline} <em>{t.sponsors_highlight}</em></p>
+    <ul class="lg big">{primary.map((s) => <li>{s.website ? <a href={s.website} rel="noopener" aria-label={`${s.name} website`}>{s.img ? <Image src={s.img} alt={s.name} width={480} /> : s.name}</a> : (s.img ? <Image src={s.img} alt={s.name} width={480} /> : s.name)}</li>)}</ul>
+    <ul class="lg">{supporting.map((s) => <li>{s.website ? <a href={s.website} rel="noopener" aria-label={`${s.name} website`}>{s.img ? <Image src={s.img} alt={s.name} width={320} /> : s.name}</a> : (s.img ? <Image src={s.img} alt={s.name} width={320} /> : s.name)}</li>)}</ul>
+  </div></section>
 </Base>
+<Lightbox />
 
 <script>
-  const btn = document.querySelector<HTMLButtonElement>('.vidctl');
-  const vid = document.querySelector<HTMLVideoElement>('.hero-media video');
-  if (btn && vid) {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const set = (paused: boolean) => {
-      btn.setAttribute('aria-pressed', String(paused));
-      btn.setAttribute('aria-label', paused ? 'Play the time-lapse' : 'Pause the time-lapse');
+  // Countdown: reads the event queue from content/site-text/countdown.md and moves to the next event on its own.
+  import { view } from '../lib/countdown';
+  const box = document.querySelector<HTMLElement>('.count[data-events]');
+  if (box) {
+    const events = JSON.parse(box.dataset.events ?? '[]');
+    const tx = JSON.parse(box.dataset.text ?? '{}');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const set = (sel: string, v: string) => { const e = box.querySelector(sel); if (e && e.textContent !== v) e.textContent = v; };
+    const tick = () => {
+      const v = view(events, Date.now(), tx);
+      box.hidden = v.mode === 'none';
+      set('[data-eyebrow]', v.eyebrow); set('[data-heading]', v.heading); set('[data-when]', v.when);
+      const tiles = box.querySelectorAll<HTMLElement>('.tiles');
+      tiles[0].hidden = v.mode === 'now'; tiles[1].hidden = v.mode !== 'now';
+      const n: Record<string, number> = { days: Math.floor(v.sec / 86400), hours: Math.floor((v.sec % 86400) / 3600), minutes: Math.floor((v.sec % 3600) / 60), seconds: v.sec % 60 };
+      for (const k in n) set(`[data-unit="${k}"]`, k === 'days' && n.days > 99 ? String(n.days) : pad(n[k]));
     };
-    if (reduce.matches) { vid.pause(); vid.removeAttribute('autoplay'); set(true); }
-    btn.addEventListener('click', () => { if (vid.paused) { vid.play(); set(false); } else { vid.pause(); set(true); } });
+    tick();
+    setInterval(tick, 1000);
   }
 </script>
 
 <style>
-  .hero{min-height:min(100svh,960px);display:grid;align-items:end;position:relative;padding-top:120px}
+  .eyebrow{font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--green)}
+  /* Hero. The bottom edge is slanted; everything below it overlaps the slant. */
+  .hero{position:relative;overflow:hidden;min-height:min(92svh,860px);display:grid;align-items:end;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--s)),0 100%);padding-bottom:calc(var(--s) + 24px)}
   .hero-media{position:absolute;inset:0}
-  .hero-media img,.hero-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(1,33,49,.8) 0%,rgba(1,33,49,.55) 30%,rgba(1,33,49,.7) 60%,rgba(1,33,49,.96) 100%)}
-  .vidctl{position:absolute;z-index:2;right:var(--gutter);bottom:20px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(1,33,49,.72);color:var(--white);display:grid;place-items:center;cursor:pointer;transition:background .3s var(--ease),color .3s var(--ease)}
-  .vidctl:hover{background:var(--green);color:var(--deep)}
-  .vidctl svg{width:16px;height:16px;grid-area:1/1}
-  .vidctl .i-play,.vidctl[aria-pressed="true"] .i-pause{display:none}
-  .vidctl[aria-pressed="true"] .i-play{display:block}
-  .hero-in{position:relative;z-index:1;padding:0 0 72px;display:grid;grid-template-columns:1.4fr 1fr;gap:48px;align-items:end}
-  .hero h1{font-size:clamp(3rem,7vw,6rem);line-height:1}
-  .hero h1 em{font-style:normal;color:var(--green)}
-  .plate{border-top:2px solid var(--green);padding-top:18px}
-  .plate dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:18px;margin-bottom:24px}
-  .plate dt{color:var(--azure);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:14px;padding-top:2px}
-  .acts{display:flex;gap:12px;flex-wrap:wrap}
-  .seasons{padding:96px 0 80px;background:var(--navy)}
-  .seasons-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:36px}
-  .seasons h2{font-size:clamp(2.2rem,4vw,3.5rem)}
-  .seasons-head p{max-width:42ch;color:var(--azure)}
-  .seasons-head a{color:var(--white);font-weight:600}
-  .rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:2px;row-gap:0;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
-  /* Each card shares the rail's rows (subgrid), so years, names, games and awards line up across cards. */
-  .yr{scroll-snap-align:start;background:var(--deep);display:grid;grid-row:span 5;grid-template-rows:subgrid}
-  .yr .photo{aspect-ratio:4/5}
-  .yr .t{display:contents}
-  .yr .t > *{padding-inline:18px}
-  .yr b{padding-top:18px}
-  .yr h3{margin-top:6px}
-  .yr b{font:400 44px/1 var(--display);color:var(--white);font-synthesis:none;font-variant-numeric:tabular-nums}
-  .yr b.long{font-size:32px;line-height:44px}
-  .yr h3{font:800 22px/1.1 var(--head)}
-  .yr small{font-size:16px;color:var(--azure);margin-top:6px;line-height:1.5}
-  .yr .aw{align-self:start;padding-top:14px;padding-bottom:22px;line-height:1.5;font-size:15px;font-weight:600;color:var(--cream);display:flex;gap:8px;align-items:flex-start}
-  .yr .aw :global(svg){flex:none;width:14px;height:14px;margin-top:2px;color:var(--green)}
-  .yr.now{box-shadow:inset 0 3px 0 var(--green)}
-  .yr.now b{color:var(--green)}
+  .hero-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,51,76,.8) 0%,rgba(0,51,76,.7) 50%,rgba(1,33,49,.96) 100%)}
+  .storm{position:absolute;right:-270px;top:-80px;width:900px;aspect-ratio:1;pointer-events:none}
+  .glow{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0%,rgba(127,194,65,.5) 50%,transparent 100%);-webkit-mask:radial-gradient(circle,transparent 24%,#000 40%,#000 52%,transparent 68%);mask:radial-gradient(circle,transparent 24%,#000 40%,#000 52%,transparent 68%);animation:spin 14s linear infinite}
+  .storm :global(.rings){position:absolute;inset:14.5%;width:71%;height:71%;animation:spin 36s linear infinite;opacity:.95}
+  .hero-in{position:relative;z-index:1;padding-top:120px}
+  .tri{width:102px;height:auto;margin-bottom:20px}
+  .hero-in .eyebrow{margin-bottom:16px}
+  .hero h1{font-size:clamp(4rem,12.5vw,11rem);-webkit-text-stroke:3px var(--white);margin-bottom:34px}
+  /* Awards band. The text is tilted to the same angle as the strip, at every width. */
+  .band{position:relative;z-index:2;background:var(--green);color:var(--navy);margin-top:calc(var(--s) * -1);padding:calc(var(--s) * .95) 0;clip-path:polygon(0 var(--s),100% 0,100% calc(100% - var(--s)),0 100%)}
+  .tilt{overflow:hidden;padding:16px 0;width:110%;margin-left:-5%;transform:rotate(-2.862deg)}
+  .run{display:flex;width:max-content;font:900 clamp(1.4rem,2.4vw,2.1rem)/1.2 var(--head);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;animation:run 60s linear infinite}
+  .run span{padding-right:48px}
+  @keyframes run{to{transform:translateX(-50%)}}
+  /* Countdown: slanted top, flat bottom, timer sits on the bottom edge. */
+  .count{position:relative;z-index:1;background:var(--navy);margin-top:calc(var(--s) * -1);padding-top:calc(var(--s) + 40px);padding-bottom:56px;clip-path:polygon(0 var(--s),100% 0,100% 100%,0 100%)}
+  .count .in{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:flex-end;justify-content:space-between}
+  .count .big{font-size:clamp(3.5rem,7vw,6.25rem);text-transform:uppercase;line-height:.9}
+  .when{margin-top:10px;font-size:15px}
+  .tile.now{font:900 clamp(1.6rem,3vw,2.4rem)/1 var(--head);text-transform:uppercase;padding:22px 32px}
+  .tiles{display:flex;flex-wrap:wrap;gap:10px}
+  .tiles[hidden]{display:none}
+  .tile{background:var(--white);color:var(--navy);padding:14px 22px;min-width:104px;text-align:center}
+  .num{font:900 56px/.95 var(--head);font-variant-numeric:tabular-nums}
+  .u{font-weight:800;font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+  /* Robot card */
+  .robot{padding:80px 0 72px}
+  .robot .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:0}
+  .robot .pic{position:relative;max-width:900px}
+  .robot .pic::before{content:"";position:absolute;left:-16px;top:-16px;right:40px;bottom:40px;background:var(--green)}
+  .robot .photo{position:relative;aspect-ratio:3/2;margin:16px 0 0 16px}
+  .card{position:relative;margin-left:-90px;background:var(--navy);color:var(--white);padding:44px}
+  .card h2{color:var(--white);font-size:clamp(3rem,6vw,5.5rem);text-transform:uppercase;margin:10px 0 8px}
+  .game{font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:15px;margin-bottom:18px}
+  .more{color:var(--green);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:14px;text-decoration:none;display:inline-flex;gap:.6em;align-items:center}
+  .more :global(svg){width:16px;height:16px}
+  .light .more{color:var(--navy)}
+  .card .more{color:var(--green)}
+  .schools{padding:24px 0 88px}
+  .schools .wrap{display:flex;flex-wrap:wrap;gap:32px 48px;align-items:flex-end;justify-content:space-between}
+  .schools h2{flex:1 1 520px;font-size:clamp(3.5rem,8vw,8rem);text-transform:uppercase;line-height:.86;color:var(--navy)}
+  .schools h2 span{display:inline-block;background:var(--green);padding:.04em 14px 0;margin-top:.1em;line-height:.9}
+  .schools p{flex:1 1 380px;max-width:520px;font-size:19px;color:var(--black)}
+  .strip{padding:0 0 88px}
+  .strip-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:28px}
+  .strip h2{font-size:clamp(2.6rem,5vw,4.5rem);text-transform:uppercase;color:var(--navy)}
+  .strip ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+  .strip li{aspect-ratio:4/3;border-bottom:6px solid var(--green)}
+  .strip li[data-full]{cursor:zoom-in;overflow:hidden}
+  .strip li[data-full]:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+  .strip li.ph{display:flex;align-items:center;justify-content:center;background:#e3e8eb;border:2px dashed var(--navy);color:var(--navy);font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
   .asks{display:grid;grid-template-columns:1fr 1fr}
   .ask{padding:88px 64px;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
-  .ask.join{padding-left:max(16px,calc((100vw - 1240px)/2));background:var(--cream);color:var(--black)}
-  .ask.back{padding-right:max(16px,calc((100vw - 1240px)/2));background:var(--deep)}
+  .ask.join{padding-left:max(16px,calc((100vw - 1240px)/2));background:var(--navy);color:var(--white);border-right:4px solid var(--green)}
+  .ask.back{padding-right:max(16px,calc((100vw - 1240px)/2));background:var(--navy)}
   .ask h2{font-size:clamp(2rem,3.5vw,3rem)}
-  .ask.join h2{color:var(--navy)}
+  .ask.join h2{color:var(--green)}
   .ask p{max-width:46ch}
-  .sp{list-style:none;display:flex;flex-wrap:wrap;gap:10px 26px;font-weight:700;font-size:18px;color:var(--lgrey)}
-  .sp a{color:inherit;text-decoration:underline;text-decoration-color:rgba(188,188,188,.4);text-underline-offset:.25em}
-  .sp a:hover{color:var(--green);text-decoration-color:currentColor}
-  @media (max-width:860px){
-    .hero-in{grid-template-columns:1fr;gap:28px}
+  .ask .btn{margin-top:auto}
+  .spons{padding:88px 0}
+  .spons-h{font:900 clamp(2.6rem,5.5vw,5rem)/1.32 var(--head);text-transform:uppercase;color:var(--navy);max-width:1000px;margin-bottom:36px}
+  .spons-h em{font-style:normal;background:var(--green);padding:0 10px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .lg{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:16px}
+  .lg.big{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .lg li{background:var(--white);border:1px solid #e4e4e4;height:112px;display:grid;place-items:center;padding:16px;text-align:center;font-weight:700;color:var(--navy)}
+  .lg.big li{height:200px;padding:28px;border:2px solid var(--navy)}
+  .lg a{display:grid;place-items:center;width:100%;height:100%}
+  .lg img{max-height:72px;max-width:100%;width:auto;object-fit:contain}
+  .lg.big img{max-height:140px}
+  .lg li:hover{border-color:var(--green)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:1000px){
+    .hero,.band,.count{clip-path:none;margin-top:0;padding-bottom:40px}
+    .hero{padding-bottom:56px}
+    .band{padding:12px 0}
+    .tilt{transform:none;width:auto;margin-left:0}
+    .count{padding-top:48px}
+    .robot .wrap{grid-template-columns:1fr}
+    .card{margin:-40px 0 0 24px}
     .asks{grid-template-columns:1fr}
     .ask,.ask.join,.ask.back{padding:64px var(--gutter)}
-    .seasons-head{flex-direction:column;align-items:flex-start}
-  }
-  @media (prefers-reduced-motion:reduce){.hero-media video{display:none}}
+    .ask.join{border-right:0;border-bottom:4px solid var(--green)}
+    .glow,.storm :global(.rings),.run{animation:none}
+    }
+  @media (prefers-reduced-motion:reduce),(pointer:coarse){.glow,.storm :global(.rings),.run{animation:none}}
 </style>

@@ -7,8 +7,11 @@ Everything on vortx3735.org comes from the notes in this folder. You don't need 
 | To change | Open |
 |---|---|
 | Homepage text | `pages/home` |
-| About, Mission, History, FAQ, Join us, Sponsor us | the matching note in `pages/` |
+| About page text (the blurb at the top) | `pages/about` |
+| Mission, history, leadership, coaches and mentors (all shown on the About page) | `pages/our-mission`, `pages/our-history`, `pages/leadership`, `pages/cte-team`, `pages/coaches-mentors` |
+| FAQ, Join us, Sponsor us | the matching note in `pages/` |
 | Student leads | `pages/leadership` |
+| Klein ISD CTE team (name and role, shown on the About page) | `pages/cte-team` |
 | Coaches and mentors | `pages/coaches-mentors` |
 | A robot, its awards or its photos | its note in `robots/` (one per season) |
 | A sponsor or its logo | its note in `sponsors/` |
@@ -22,7 +25,7 @@ That box holds the note's **properties** (title, date, photos and so on). The si
 
 ## Common jobs
 
-**Write a blog post.** Copy a note in `blog/` and rename it `YYYY-MM-DD-short-title`. Fill in the title, date, author and summary, write the post, and paste in photos. Uncheck `draft` when it's ready to go live.
+**Write a blog post.** Copy a note in `blog/` and rename it `YYYY-MM-DD-short-title`. Fill in the title, date, author and summary, write the post, and paste in photos. Uncheck `draft` when it's ready to go live. The title, date and author at the top of the post come from the properties. Photos pasted into the post can have a caption: type it between the square brackets, like `![The team at Worlds](assets/team.jpg)`. The photo at the top uses `cover` and `cover_caption`.
 
 **Add a new season's robot.** Copy last season's note in `robots/`, rename it with the new year and robot name, then update the year, name, game and awards. Paste the robot photo into the note, then put its file name (e.g. `assets/my-photo.jpg`) as the first item under `photos`.
 
