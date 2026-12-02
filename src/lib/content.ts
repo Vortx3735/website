@@ -33,6 +33,11 @@ export function galleryPhotos(section?: string): ImageMetadata[] {
   return Object.keys(galleryImages).filter((k) => k.startsWith(prefix)).sort().map((k) => galleryImages[k].default);
 }
 
+/** A larger copy of a photo for the expanded view. */
+export async function fullSrc(img: ImageMetadata): Promise<string> {
+  return (await getImage({ src: img, width: 1800 })).src;
+}
+
 export async function settings() {
   const all = await getCollection('settings');
   return all[0].data;

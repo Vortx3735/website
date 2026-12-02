@@ -16,23 +16,41 @@
   const lcount = box0.querySelector<HTMLElement>('.lcount')!;
   box0.addEventListener('click', (e) => { if (e.target === box0) box0.close(); });
   const reduce = () => (matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth') as ScrollBehavior;
-  // The photo scroller that opened the expanded view, and the photo shown.
-  let cur: { track: HTMLElement; i: number } | null = null;
+  // What the expanded view is showing: a list of photos, the current one, and (for a scroller) how to keep the small view in step.
+  type Item = { src: string; alt: string };
+  let cur: { items: Item[]; i: number; sync?: (i: number) => void } | null = null;
   const show = (i: number) => {
     if (!cur) return;
-    const n = cur.track.children.length;
+    const n = cur.items.length;
     cur.i = (i + n) % n;
-    const slide = cur.track.children[cur.i] as HTMLElement;
-    if (!slide.dataset.full) return;
-    big.src = slide.dataset.full;
-    big.alt = slide.querySelector('img')?.alt ?? '';
+    big.src = cur.items[cur.i].src;
+    big.alt = cur.items[cur.i].alt;
     lcount.textContent = `${cur.i + 1} / ${n}`;
-    cur.track.scrollTo({ left: cur.i * cur.track.clientWidth, behavior: 'auto' });
+    cur.sync?.(cur.i);
+  };
+  const openWith = (items: Item[], i: number, sync?: (i: number) => void) => {
+    if (!items.length) return;
+    cur = { items, i, sync };
+    lprev.hidden = lnext.hidden = lcount.hidden = items.length < 2;
+    show(i);
+    box0.showModal();
   };
   lprev.addEventListener('click', (e) => { e.stopPropagation(); show(cur!.i - 1); });
   lnext.addEventListener('click', (e) => { e.stopPropagation(); show(cur!.i + 1); });
   box0.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(cur!.i - 1); if (e.key === 'ArrowRight') show(cur!.i + 1); });
   box0.addEventListener('close', () => { cur = null; });
+  // Photo grids (gallery page, home strip): click any photo to expand it, then move through the others in the same group.
+  document.querySelectorAll<HTMLElement>('[data-lb-group]').forEach((group) => {
+    const tiles = [...group.querySelectorAll<HTMLElement>('[data-full]')];
+    const items = tiles.map((t) => ({ src: t.dataset.full!, alt: t.querySelector('img')?.alt ?? '' }));
+    tiles.forEach((t, i) => {
+      t.tabIndex = 0;
+      t.setAttribute('role', 'button');
+      t.setAttribute('aria-label', 'Expand photo');
+      t.addEventListener('click', () => openWith(items, i));
+      t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWith(items, i); } });
+    });
+  });
   // Swipe or drag sideways, or scroll sideways on a trackpad, to move between photos without closing the view.
   let x0 = 0, dragged = false, wheelAt = 0;
   big.addEventListener('pointerdown', (e) => { x0 = e.clientX; dragged = false; big.setPointerCapture(e.pointerId); });
@@ -61,12 +79,8 @@
     box.querySelector('.next')?.addEventListener('click', () => go(1));
     track.addEventListener('scroll', () => { if (count) count.textContent = `${idx() + 1} / ${n}`; }, { passive: true });
     const open = () => {
-      const slide = track.children[idx()] as HTMLElement;
-      if (!slide.dataset.full) return;
-      cur = { track, i: idx() };
-      lprev.hidden = lnext.hidden = lcount.hidden = n < 2;
-      show(cur.i);
-      box0.showModal();
+      const items = [...track.children].map((c) => ({ src: (c as HTMLElement).dataset.full ?? '', alt: c.querySelector('img')?.alt ?? '' })).filter((x) => x.src);
+      openWith(items, idx(), (i) => track.scrollTo({ left: i * track.clientWidth, behavior: 'auto' }));
     };
     box.querySelector('.zoom')?.addEventListener('click', open);
     track.addEventListener('click', open);

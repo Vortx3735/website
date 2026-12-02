@@ -73,6 +73,22 @@ const isCurrent = (n: Item) => n.href === '/' ? path === '/'
   <script>
     const b = document.querySelector('.menu-btn'), n = document.getElementById('main-nav');
     b?.addEventListener('click', () => { const o = n.classList.toggle('open'); b.setAttribute('aria-expanded', String(o)); });
+    // Save the site's photos in the browser (public/sw.js). Skipped while developing.
+    if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+      const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+      addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register(`${base}/sw.js`);
+          // After the page has settled, save every image on the site. Skipped when the visitor has asked to save data or is on a very slow connection.
+          const c = (navigator as any).connection;
+          if (c?.saveData || /(^|-)2g$/.test(c?.effectiveType ?? '')) return;
+          const reg = await navigator.serviceWorker.ready;
+          const { urls } = await (await fetch(`${base}/precache.json`)).json();
+          const send = () => reg.active?.postMessage({ type: 'precache', urls });
+          'requestIdleCallback' in window ? requestIdleCallback(send, { timeout: 5000 }) : setTimeout(send, 3000);
+        } catch { /* the site works the same without it */ }
+      });
+    }
   </script>
 </body>
 </html>

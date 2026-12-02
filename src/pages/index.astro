@@ -3,7 +3,8 @@ import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import Rings from '../components/Rings.astro';
-import { page, robots, sponsors, photo, galleryPhotos, settings, parseAward, text, countdown } from '../lib/content';
+import Lightbox from '../components/Lightbox.astro';
+import { page, robots, sponsors, photo, galleryPhotos, fullSrc, settings, parseAward, text, countdown } from '../lib/content';
 import { view } from '../lib/countdown';
 
 const home = (await page('home')).data as Record<string, string>;
@@ -24,6 +25,7 @@ const shots = (t.strip_photos as string[]).map((pick) => {
   const [section, n] = String(pick).trim().split(/\s+/);
   return galleryPhotos(section)[Number(n) - 1] ?? null;
 });
+const shotsFull = await Promise.all(shots.map((i) => (i ? fullSrc(i) : null)));
 // Hero background picture.
 const poster = '/images/arena-hero.jpg';
 const sponsorList = (await sponsors()).map((s) => ({ ...s.data, img: photo('sponsors', s.data.logo) }));
@@ -84,7 +86,7 @@ const [schoolsA, ...schoolsB] = (home.schools_heading ?? '').split(',');
   <section class="strip light">
     <div class="wrap">
       <div class="strip-head"><h2 class="h">{home.gallery_heading}</h2><a class="more" href="/gallery/">{t.gallery_link_label} <Icon name="arrow" /></a></div>
-      <ul>{shots.map((img) => img ? <li class="photo"><Image src={img} alt="" width={420} /></li> : <li class="ph">{g.placeholder_label}</li>)}</ul>
+      <ul data-lb-group>{shots.map((img, i) => img ? <li class="photo" data-full={shotsFull[i]}><Image src={img} alt="" width={420} /></li> : <li class="ph">{g.placeholder_label}</li>)}</ul>
     </div>
   </section>
 
@@ -106,6 +108,7 @@ const [schoolsA, ...schoolsB] = (home.schools_heading ?? '').split(',');
     <ul class="lg">{supporting.map((s) => <li>{s.website ? <a href={s.website} rel="noopener" aria-label={`${s.name} website`}>{s.img ? <Image src={s.img} alt={s.name} width={320} /> : s.name}</a> : (s.img ? <Image src={s.img} alt={s.name} width={320} /> : s.name)}</li>)}</ul>
   </div></section>
 </Base>
+<Lightbox />
 
 <script>
   // Countdown: reads the event queue from content/site-text/countdown.md and moves to the next event on its own.
@@ -184,6 +187,8 @@ const [schoolsA, ...schoolsB] = (home.schools_heading ?? '').split(',');
   .strip h2{font-size:clamp(2.6rem,5vw,4.5rem);text-transform:uppercase;color:var(--navy)}
   .strip ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
   .strip li{aspect-ratio:4/3;border-bottom:6px solid var(--green)}
+  .strip li[data-full]{cursor:zoom-in;overflow:hidden}
+  .strip li[data-full]:focus-visible{outline:3px solid var(--green);outline-offset:2px}
   .strip li.ph{display:flex;align-items:center;justify-content:center;background:#e3e8eb;border:2px dashed var(--navy);color:var(--navy);font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
   .asks{display:grid;grid-template-columns:1fr 1fr}
   .ask{padding:88px 64px;display:flex;flex-direction:column;gap:18px;align-items:flex-start}

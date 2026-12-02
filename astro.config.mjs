@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightObsidian, { obsidianSidebarEntries } from 'starlight-obsidian';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +32,30 @@ function prefixLinks(base) {
           }
         };
         await walk(fileURLToPath(dir));
+      },
+    },
+  };
+}
+
+// Writes precache.json after the build: every image on the site, smallest first. The page hands the list to public/sw.js,
+// which saves them all in the visitor's browser right after their first visit.
+function imageList(base) {
+  return {
+    name: 'image-list',
+    hooks: {
+      'astro:build:done': async ({ dir }) => {
+        const root = fileURLToPath(dir);
+        const found = [];
+        const walk = async (d) => {
+          for (const e of await readdir(d, { withFileTypes: true })) {
+            const p = join(d, e.name);
+            if (e.isDirectory()) await walk(p);
+            else if (/\.(webp|jpe?g|png|avif|gif|svg|ico)$/i.test(e.name)) found.push({ url: base + '/' + encodeURI(p.slice(root.length).replace(/\\/g, '/').replace(/^\//, '')), size: (await stat(p)).size });
+          }
+        };
+        await walk(root);
+        found.sort((a, b) => a.size - b.size);
+        await writeFile(join(root, 'precache.json'), JSON.stringify({ urls: found.map((f) => f.url) }));
       },
     },
   };
@@ -70,5 +94,6 @@ export default defineConfig({
       ],
     }),
     prefixLinks(BASE),
+    imageList(BASE),
   ],
 });
