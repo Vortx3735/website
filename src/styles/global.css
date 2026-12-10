@@ -76,7 +76,9 @@ main{flex:1;container-type:inline-size;--s:5cqw;overflow-x:clip}
 @media (prefers-reduced-motion:no-preference) and (hover:hover){
   .outline.reveal{animation:title-in 1s cubic-bezier(.2,.8,.2,1) .2s both}
 }
-@media (prefers-reduced-motion:reduce),(pointer:coarse){.page-head .rings{animation:none}}
+@media (prefers-reduced-motion:reduce){.page-head .rings{animation:none}}
+/* Phones: a smaller ring tucked in the corner, above the title and text. */
+@media (max-width:700px){.page-head .rings{width:200px;right:-70px;top:-50px;opacity:.6}}
 
 /* Page-to-page transitions: the header stays put and the green tab bar slides to the new tab. */
 @media (prefers-reduced-motion:no-preference){
